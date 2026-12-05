@@ -1,0 +1,1 @@
+-- SUPERSEDED: DO NOT RUN. Use database/updates/006_staff_roles_enum_fix.sql instead.
