@@ -37,3 +37,5 @@ button:disabled{opacity:.65;cursor:wait;transform:none}
 
 .motion-ready{opacity:0;transform:translate3d(0,12px,0);transition:opacity .42s ease,transform .42s ease}.motion-ready.motion-visible{opacity:1;transform:translate3d(0,0,0)}
 @media(prefers-reduced-motion:reduce){.motion-ready{opacity:1;transform:none}}
+
+.password-card{max-width:680px;margin:18px auto}.password-card h2{margin-top:0}.password-card form{max-width:520px}.password-card [data-message]{min-height:24px;line-height:1.8}

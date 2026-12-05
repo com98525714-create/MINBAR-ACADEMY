@@ -82,6 +82,58 @@
       });
     }
 
+    // Password recovery: request a one-time email link.
+    const recoveryRedirect = () => new URL('reset-password.html', location.href).href;
+    const forgotForm = $('form[data-forgot-password]');
+    if (forgotForm) forgotForm.addEventListener('submit', async e => {
+      e.preventDefault(); const btn = $('button[type="submit"]', forgotForm); btn.disabled = true;
+      message(forgotForm, 'جارٍ إرسال رابط الاستعادة...');
+      const email = $('[name="email"]', forgotForm).value.trim();
+      const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: recoveryRedirect() });
+      message(forgotForm, error ? error.message : 'إذا كان البريد مسجلاً، فسيصلك رابط الاستعادة. افحص صندوق الوارد والرسائل غير المرغوب فيها.', !!error);
+      btn.disabled = false;
+    });
+
+    // Complete password recovery after the user opens the email link.
+    const resetForm = $('form[data-reset-password]');
+    if (resetForm) {
+      const { data: { session } } = await client.auth.getSession();
+      if (!session) message(resetForm, 'افتح رابط الاستعادة الذي وصلك على البريد الإلكتروني من نفس المتصفح، ثم حاول مرة أخرى.', true);
+      resetForm.addEventListener('submit', async e => {
+        e.preventDefault(); const a = $('[name="new_password"]', resetForm).value;
+        const b = $('[name="confirm_password"]', resetForm).value;
+        if (a.length < 8 || a !== b) { message(resetForm, a !== b ? 'كلمتا المرور غير متطابقتين.' : 'كلمة المرور يجب ألا تقل عن 8 أحرف.', true); return; }
+        const btn = $('button[type="submit"]', resetForm); btn.disabled = true;
+        const { error } = await client.auth.updateUser({ password: a });
+        if (error) message(resetForm, error.message, true);
+        else { message(resetForm, 'تم تغيير كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.', false); setTimeout(() => location.href = 'login.html', 1400); }
+        btn.disabled = false;
+      });
+    }
+
+    // Signed-in student/teacher changes their own password.
+    document.querySelectorAll('form[data-change-password]').forEach(form => form.addEventListener('submit', async e => {
+      e.preventDefault(); const a = $('[name="new_password"]', form).value; const b = $('[name="confirm_password"]', form).value;
+      if (a.length < 8 || a !== b) { message(form, a !== b ? 'كلمتا المرور غير متطابقتين.' : 'كلمة المرور يجب ألا تقل عن 8 أحرف.', true); return; }
+      const btn = $('button[type="submit"]', form); btn.disabled = true;
+      const { error } = await client.auth.updateUser({ password: a });
+      message(form, error ? error.message : 'تم تحديث كلمة مرور حسابك بنجاح.', !!error); btn.disabled = false;
+      if (!error) form.reset();
+    }));
+
+    // Teacher-only reset of a student's password via a protected Supabase Edge Function.
+    const adminResetForm = $('form[data-admin-reset]');
+    if (adminResetForm) adminResetForm.addEventListener('submit', async e => {
+      e.preventDefault(); const a = $('[name="new_password"]', adminResetForm).value; const b = $('[name="confirm_password"]', adminResetForm).value;
+      if (a.length < 8 || a !== b) { message(adminResetForm, a !== b ? 'كلمتا المرور غير متطابقتين.' : 'كلمة المرور يجب ألا تقل عن 8 أحرف.', true); return; }
+      const btn = $('button[type="submit"]', adminResetForm); btn.disabled = true; message(adminResetForm, 'جارٍ تنفيذ إعادة التعيين...');
+      const { data: { session } } = await client.auth.getSession();
+      if (!session) { message(adminResetForm, 'انتهت الجلسة. سجّل الدخول مرة أخرى.', true); btn.disabled = false; return; }
+      const { data, error } = await client.functions.invoke('admin-reset-password', { body: { email: $('[name="student_email"]', adminResetForm).value.trim(), password: a } });
+      message(adminResetForm, error ? (error.message || 'تعذر تغيير كلمة المرور.') : (data?.message || 'تم تعيين كلمة مرور الطالب.'), !!error);
+      if (!error) adminResetForm.reset(); btn.disabled = false;
+    });
+
     const logout = $('[data-logout]');
     if (logout) logout.addEventListener('click', async e => { e.preventDefault(); await client.auth.signOut(); location.href = '../login.html'; });
 
