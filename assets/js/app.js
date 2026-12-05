@@ -14,6 +14,21 @@
 
   document.addEventListener('DOMContentLoaded', async () => {
     document.querySelectorAll('[data-year]').forEach(el => el.textContent = new Date().getFullYear());
+    // Tiny, native reveal effect: no animation library and no continuous scroll handlers.
+    const motionOK = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (motionOK && 'IntersectionObserver' in window) {
+      const revealItems = document.querySelectorAll('.section .card, .dash-head, .stats .card, .form-wrap .card');
+      revealItems.forEach(el => el.classList.add('motion-ready'));
+      const observer = new IntersectionObserver((entries, obs) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('motion-visible');
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+      revealItems.forEach(el => observer.observe(el));
+    }
     if (!client) {
       document.querySelectorAll('form[data-auth]').forEach(f => message(f, 'تعذر تحميل مكتبة الربط. تأكد من الاتصال بالإنترنت وإعدادات Supabase.', true));
       return;
